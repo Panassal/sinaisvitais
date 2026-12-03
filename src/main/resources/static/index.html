@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semi-Intensiva | Sinais Vitais, VM & Balanço Hídrico</title>
+    <style>
+        :root { --primary: #0d6efd; --bg: #f4f7f9; --card: #ffffff; --text: #1e293b; --danger: #dc2626; --success: #16a34a; --warning: #d97706; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+        .container { max-width: 960px; margin: 0 auto; }
+        header { background: var(--primary); color: #fff; padding: 16px 20px; border-radius: 10px; margin-bottom: 16px; }
+        header h1 { margin: 0; font-size: 1.3rem; }
+        .card { background: var(--card); border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+        h2 { margin-top: 0; font-size: 1.05rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+        label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; color: #475569; }
+        input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+        button { background: var(--primary); color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+        button:hover { opacity: 0.92; }
+        .btn-success { background: var(--success); }
+        .btn-edit { background: var(--warning); padding: 6px 12px; font-size: 0.82rem; margin-top: 0; }
+        .btn-cancel { background: #64748b; margin-left: 6px; }
+        .bh-turnos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .bh-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+        .bh-total { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px; }
+        .bh-valor { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+        .alerta { background: #fef2f2; border-left: 4px solid var(--danger); color: #991b1b; padding: 6px 10px; border-radius: 4px; font-size: 0.85rem; margin-top: 6px; }
+        .registro-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+        .evolucao-item { border-left: 4px solid var(--success); background: #f8fafc; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+        .registro-topo { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #64748b; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+        .sinais-linha { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.9rem; font-weight: 500; }
+        .vm-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px; margin-top: 14px; }
+        .vm-titulo { font-size: 0.88rem; font-weight: 700; color: #0369a1; margin-bottom: 10px; }
+        .vm-tag { display: inline-block; background: #0284c7; color: #fff; font-size: 0.78rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 6px; }
+        .paciente-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .modo-edicao { border: 2px solid var(--warning); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Unidade Semi-Intensiva — Sinais Vitais, Ventilação &amp; Balanço Hídrico</h1>
+    </header>
+
+    <div class="card" id="cardPacienteForm">
+        <h2 id="tituloPacienteForm">1. Cadastrar Novo Paciente</h2>
+        <div class="grid">
+            <div><label>Nome Completo</label><input id="pNome" placeholder="Ex: João Silva"></div>
+            <div><label>Leito</label><input id="pLeito" placeholder="Ex: Leito 04"></div>
+            <div><label>Prontuário</label><input id="pProntuario" placeholder="Ex: 102938"></div>
+            <div><label>Idade</label><input id="pIdade" type="number" placeholder="65"></div>
+            <div><label>Diagnóstico</label><input id="pDiag" placeholder="Ex: Pós-op / Sepse"></div>
+        </div>
+        <button type="button" id="btnSalvarPaciente" onclick="salvarPaciente()">Cadastrar Paciente</button>
+        <button type="button" id="btnCancelarPaciente" class="btn-cancel" style="display:none;" onclick="cancelarEdicaoPaciente()">Cancelar Edição</button>
+    </div>
+
+    <div class="card">
+        <h2>2. Selecionar Paciente</h2>
+        <div class="paciente-header">
+            <select id="selectPaciente" style="flex:1;" onchange="carregarDadosPaciente()">
+                <option value="">-- Selecione um paciente --</option>
+            </select>
+            <button type="button" id="btnEditarPaciente" class="btn-edit" style="display:none;" onclick="iniciarEdicaoPaciente()">Editar Dados do Paciente</button>
+        </div>
+        <div id="infoPacienteSelecionado" style="margin-top:8px; font-size:0.88rem; color:#475569;"></div>
+    </div>
+
+    <div id="painelClinico" style="display:none;">
+        <div class="card">
+            <h2>Balanço Hídrico do Plantão (Início às 07:00)</h2>
+            <div class="bh-turnos">
+                <div class="bh-card"><div><strong>Manhã (07:00 - 13:00)</strong></div><div class="bh-valor" id="tManha">0 mL</div></div>
+                <div class="bh-card"><div><strong>Tarde (13:00 - 19:00)</strong></div><div class="bh-valor" id="tTarde">0 mL</div></div>
+                <div class="bh-card"><div><strong>Noite (19:00 - 01:00)</strong></div><div class="bh-valor" id="tNoite">0 mL</div></div>
+                <div class="bh-card"><div><strong>Madrugada (01:00 - 07:00)</strong></div><div class="bh-valor" id="tMadrugada">0 mL</div></div>
+            </div>
+            <div class="bh-total">
+                <div><strong>Consolidado 24 Horas (07:00 às 07:00)</strong></div>
+                <div>Total Entradas: <strong><span id="g24">0</span> mL</strong> | Total Saídas: <strong><span id="p24">0</span> mL</strong></div>
+                <div class="bh-valor">Balanço Total 24h: <span id="s24">0 mL</span></div>
+            </div>
+        </div>
+
+        <div class="card" id="cardSinaisForm">
+            <h2 id="tituloSinaisForm">3. Registrar Sinais Vitais, VM e Balanço Parcial</h2>
+            <div class="grid">
+                <div><label>Data e Hora (opcional)</label><input id="dataHoraSinais" type="datetime-local"></div>
+                <div><label>PAS (mmHg)</label><input id="pas" type="number" placeholder="120"></div>
+                <div><label>PAD (mmHg)</label><input id="pad" type="number" placeholder="80"></div>
+                <div><label>FC (bpm)</label><input id="fc" type="number" placeholder="78"></div>
+                <div><label>FR (irpm)</label><input id="fr" type="number" placeholder="16"></div>
+                <div><label>Temp (°C)</label><input id="temp" type="number" step="0.1" placeholder="36.5"></div>
+                <div><label>SpO2 (%)</label><input id="spo2" type="number" placeholder="98"></div>
+                <div><label>HGT (mg/dL)</label><input id="hgt" type="number" placeholder="110"></div>
+            </div>
+
+            <div class="vm-box">
+                <div class="vm-titulo">Ventilação Mecânica — Paciente Intubado / Traqueostomizado (preencher se em VM)</div>
+                <div class="grid">
+                    <div>
+                        <label>Modo Ventilatório</label>
+                        <select id="vmModo">
+                            <option value="">-- Não intubado / AA --</option>
+                            <option value="VCV">VCV</option>
+                            <option value="PCV">PCV</option>
+                            <option value="PSV">PSV</option>
+                            <option value="SIMV">SIMV</option>
+                            <option value="VNI">VNI</option>
+                        </select>
+                    </div>
+                    <div><label>PEEP (cmH2O)</label><input id="vmPeep" type="number" placeholder="6"></div>
+                    <div><label>FiO2 (%)</label><input id="vmFio2" type="number" placeholder="40"></div>
+                    <div><label>VAC (mL)</label><input id="vmVac" type="number" placeholder="420"></div>
+                    <div><label>Pressão sobre PEEP (cmH2O)</label><input id="vmPressaoPeep" type="number" placeholder="12"></div>
+                </div>
+            </div>
+
+            <h2 style="margin-top:16px;">Entradas e Saídas (mL)</h2>
+            <div class="grid">
+                <div><label>Dieta Enteral/Oral</label><input id="dieta" type="number" value="0"></div>
+                <div><label>Infusão EV</label><input id="ev" type="number" value="0"></div>
+                <div><label>Diurese</label><input id="diurese" type="number" value="0"></div>
+                <div><label>Drenagens</label><input id="drenos" type="number" value="0"></div>
+                <div><label>Outras Perdas</label><input id="outras" type="number" value="0"></div>
+            </div>
+            <button type="button" id="btnSalvarSinais" onclick="salvarSinais()">Salvar Sinais Vitais / VM / BH</button>
+            <button type="button" id="btnCancelarSinais" class="btn-cancel" style="display:none;" onclick="cancelarEdicaoSinais()">Cancelar Edição</button>
+        </div>
+
+        <div class="card" id="cardEvolucaoForm">
+            <h2 id="tituloEvolucaoForm">4. Evolução / Anotação de Enfermagem</h2>
+            <div class="grid" style="margin-bottom:10px;">
+                <div style="max-width:240px;"><label>Data e Hora (opcional)</label><input id="dataHoraEvolucao" type="datetime-local"></div>
+            </div>
+            <div>
+                <label>Descrição Clínica / Evolução</label>
+                <textarea id="obs" rows="3" placeholder="Descreva o exame físico, dispositivos, condutas ou intercorrências..."></textarea>
+            </div>
+            <button type="button" id="btnSalvarEvolucao" class="btn-success" onclick="salvarEvolucao()">Salvar Evolução de Enfermagem</button>
+            <button type="button" id="btnCancelarEvolucao" class="btn-cancel" style="display:none;" onclick="cancelarEdicaoEvolucao()">Cancelar Edição</button>
+        </div>
+
+        <div class="card">
+            <h2>Histórico de Sinais Vitais, VM &amp; Balanço</h2>
+            <div id="listaSinais"></div>
+        </div>
+
+        <div class="card">
+            <h2>Histórico de Evoluções de Enfermagem</h2>
+            <div id="listaEvolucoes"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let listaPacientesCache = [];
+    let listaRegistrosCache = [];
+    let pacienteEmEdicaoId = null;
+    let sinaisEmEdicaoId = null;
+    let evolucaoEmEdicaoId = null;
+
+    function formatarMl(valor) {
+        const num = Number(valor || 0);
+        return (num > 0 ? '+' : '') + num + ' mL';
+    }
+
+    function temVmPreenchida(r) {
+        return r.emVentilacaoMecanica || r.modoVentilatorio ||
+            r.peep != null || r.fio2 != null || r.vac != null || r.pressaoSobrePeep != null;
+    }
+
+    function temSinaisOuBalanco(r) {
+        return r.pas != null || r.pad != null || r.fc != null || r.fr != null ||
+            r.temperatura != null || r.spo2 != null || r.hgt != null || temVmPreenchida(r) ||
+            (r.dietaEnteralOral || 0) > 0 || (r.infusaoEndovenosa || 0) > 0 ||
+            (r.diurese || 0) > 0 || (r.drenagens || 0) > 0 || (r.outrasPerdas || 0) > 0;
+    }
+
+    async function carregarPacientes() {
+        const res = await fetch('/api/pacientes');
+        listaPacientesCache = await res.json();
+        const sel = document.getElementById('selectPaciente');
+        const atual = sel.value;
+        sel.innerHTML = '<option value="">-- Selecione um paciente --</option>';
+        listaPacientesCache.forEach(p => {
+            sel.innerHTML += `<option value="${p.id}">${p.leito || 'S/ Leito'} - ${p.nome} (Pront: ${p.prontuario || '-'})</option>`;
+        });
+        if (atual) sel.value = atual;
+    }
+
+    function iniciarEdicaoPaciente() {
+        const id = Number(document.getElementById('selectPaciente').value);
+        const p = listaPacientesCache.find(item => item.id === id);
+        if (!p) return;
+
+        pacienteEmEdicaoId = p.id;
+        document.getElementById('pNome').value = p.nome || '';
+        document.getElementById('pLeito').value = p.leito || '';
+        document.getElementById('pProntuario').value = p.prontuario || '';
+        document.getElementById('pIdade').value = p.idade ?? '';
+        document.getElementById('pDiag').value = p.diagnostico || '';
+
+        document.getElementById('tituloPacienteForm').textContent = 'Editar Dados do Paciente';
+        document.getElementById('btnSalvarPaciente').textContent = 'Atualizar Paciente';
+        document.getElementById('btnCancelarPaciente').style.display = 'inline-block';
+        document.getElementById('cardPacienteForm').classList.add('modo-edicao');
+        document.getElementById('cardPacienteForm').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoPaciente() {
+        pacienteEmEdicaoId = null;
+        ['pNome','pLeito','pProntuario','pIdade','pDiag'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('tituloPacienteForm').textContent = '1. Cadastrar Novo Paciente';
+        document.getElementById('btnSalvarPaciente').textContent = 'Cadastrar Paciente';
+        document.getElementById('btnCancelarPaciente').style.display = 'none';
+        document.getElementById('cardPacienteForm').classList.remove('modo-edicao');
+    }
+
+    async function salvarPaciente() {
+        const body = {
+            nome: document.getElementById('pNome').value,
+            leito: document.getElementById('pLeito').value,
+            prontuario: document.getElementById('pProntuario').value,
+            idade: parseInt(document.getElementById('pIdade').value) || null,
+            diagnostico: document.getElementById('pDiag').value
+        };
+        if (!body.nome) return alert('Informe o nome do paciente.');
+
+        const url = pacienteEmEdicaoId ? `/api/pacientes/${pacienteEmEdicaoId}` : '/api/pacientes';
+        const method = pacienteEmEdicaoId ? 'PUT' : 'POST';
+
+        const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+            return alert('Erro ao salvar paciente: HTTP ' + res.status);
+        }
+        const salvo = await res.json();
+        cancelarEdicaoPaciente();
+        await carregarPacientes();
+        document.getElementById('selectPaciente').value = salvo.id;
+        carregarDadosPaciente();
+    }
+
+    async function carregarDadosPaciente() {
+        const id = Number(document.getElementById('selectPaciente').value);
+        const painel = document.getElementById('painelClinico');
+        const btnEditarPac = document.getElementById('btnEditarPaciente');
+        const infoPac = document.getElementById('infoPacienteSelecionado');
+
+        cancelarEdicaoSinais();
+        cancelarEdicaoEvolucao();
+
+        if (!id) {
+            painel.style.display = 'none';
+            btnEditarPac.style.display = 'none';
+            infoPac.textContent = '';
+            return;
+        }
+
+        const p = listaPacientesCache.find(item => item.id === id);
+        if (p) {
+            infoPac.innerHTML = `<strong>Leito:</strong> ${p.leito || '-'} | <strong>Prontuário:</strong> ${p.prontuario || '-'} | <strong>Idade:</strong> ${p.idade ?? '-'} anos | <strong>Diagnóstico:</strong> ${p.diagnostico || '-'}`;
+        }
+        btnEditarPac.style.display = 'inline-block';
+        painel.style.display = 'block';
+
+        const bhRes = await fetch(`/api/pacientes/${id}/balanco`);
+        const bh = await bhRes.json();
+        document.getElementById('tManha').textContent = formatarMl(bh.parcialManha07as13);
+        document.getElementById('tTarde').textContent = formatarMl(bh.parcialTarde13as19);
+        document.getElementById('tNoite').textContent = formatarMl(bh.parcialNoite19as01);
+        document.getElementById('tMadrugada').textContent = formatarMl(bh.parcialMadrugada01as07);
+        document.getElementById('g24').textContent = bh.totalEntradas24h ?? 0;
+        document.getElementById('p24').textContent = bh.totalSaidas24h ?? 0;
+        document.getElementById('s24').textContent = formatarMl(bh.balancoTotal24h);
+
+        const regRes = await fetch(`/api/pacientes/${id}/registros`);
+        listaRegistrosCache = await regRes.json();
+
+        const registrosSinais = listaRegistrosCache.filter(r => temSinaisOuBalanco(r));
+        const registrosEvolucoes = listaRegistrosCache.filter(r => r.observacoes && r.observacoes.trim() !== '');
+
+        const listaSinais = document.getElementById('listaSinais');
+        listaSinais.innerHTML = registrosSinais.length ? '' : '<p>Nenhum controle de sinais vitais lançado ainda.</p>';
+        registrosSinais.forEach(r => {
+            const data = new Date(r.dataHora).toLocaleString('pt-BR');
+            const alertasHtml = (r.alertasClinicos || []).map(a => `<div class="alerta">⚠️ ${a}</div>`).join('');
+
+            const vmHtml = temVmPreenchida(r) ? `
+                <div style="margin-top:8px; padding:6px 10px; background:#f0f9ff; border-radius:6px; font-size:0.86rem; color:#0369a1;">
+                    <span class="vm-tag">VM: ${r.modoVentilatorio || 'Ativa'}</span>
+                    PEEP: <strong>${r.peep ?? '-'} cmH2O</strong> |
+                    FiO2: <strong>${r.fio2 ?? '-'}%</strong> |
+                    VAC: <strong>${r.vac ?? '-'} mL</strong> |
+                    Pressão s/ PEEP: <strong>${r.pressaoSobrePeep ?? '-'} cmH2O</strong>
+                    ${r.pressaoTotalInspiratoria != null ? `(P. Total: <strong>${r.pressaoTotalInspiratoria} cmH2O</strong>)` : ''}
+                </div>` : '';
+
+            listaSinais.innerHTML += `
+                <div class="registro-item">
+                    <div class="registro-topo">
+                        <span><strong>${data}</strong></span>
+                        <div>
+                            <span style="margin-right:10px;">BH Parcial: <strong>${formatarMl(r.balancoParcial)}</strong></span>
+                            <button type="button" class="btn-edit" onclick="iniciarEdicaoSinais(${r.id})">Editar Sinais</button>
+                        </div>
+                    </div>
+                    <div class="sinais-linha">
+                        <span>PA: ${r.pas ?? '-'}/${r.pad ?? '-'} mmHg</span>
+                        <span>PAM: <strong>${r.pam ?? '-'}</strong> mmHg</span>
+                        <span>FC: ${r.fc ?? '-'} bpm</span>
+                        <span>FR: ${r.fr ?? '-'} irpm</span>
+                        <span>Tax: ${r.temperatura ?? '-'} °C</span>
+                        <span>SpO2: ${r.spo2 ?? '-'}%</span>
+                        <span>HGT: ${r.hgt ?? '-'} mg/dL</span>
+                    </div>
+                    ${vmHtml}
+                    <div class="sinais-linha" style="margin-top:6px; color:#475569; font-size:0.84rem;">
+                        <span>Dieta: ${r.dietaEnteralOral} mL</span>
+                        <span>EV: ${r.infusaoEndovenosa} mL</span>
+                        <span>Diurese: ${r.diurese} mL</span>
+                        <span>Drenos: ${r.drenagens} mL</span>
+                        <span>Outras: ${r.outrasPerdas} mL</span>
+                    </div>
+                    ${alertasHtml}
+                </div>`;
+        });
+
+        const listaEvolucoes = document.getElementById('listaEvolucoes');
+        listaEvolucoes.innerHTML = registrosEvolucoes.length ? '' : '<p>Nenhuma evolução de enfermagem registrada ainda.</p>';
+        registrosEvolucoes.forEach(r => {
+            const data = new Date(r.dataHora).toLocaleString('pt-BR');
+            listaEvolucoes.innerHTML += `
+                <div class="evolucao-item">
+                    <div class="registro-topo">
+                        <span><strong>${data}</strong></span>
+                        <button type="button" class="btn-edit" onclick="iniciarEdicaoEvolucao(${r.id})">Editar Evolução</button>
+                    </div>
+                    <div style="font-size:0.93rem; line-height:1.45; white-space:pre-line;">${r.observacoes}</div>
+                </div>`;
+        });
+    }
+
+    function iniciarEdicaoSinais(registroId) {
+        const r = listaRegistrosCache.find(item => item.id === registroId);
+        if (!r) return;
+
+        sinaisEmEdicaoId = r.id;
+        document.getElementById('dataHoraSinais').value = r.dataHora ? r.dataHora.slice(0, 16) : '';
+        document.getElementById('pas').value = r.pas ?? '';
+        document.getElementById('pad').value = r.pad ?? '';
+        document.getElementById('fc').value = r.fc ?? '';
+        document.getElementById('fr').value = r.fr ?? '';
+        document.getElementById('temp').value = r.temperatura ?? '';
+        document.getElementById('spo2').value = r.spo2 ?? '';
+        document.getElementById('hgt').value = r.hgt ?? '';
+
+        document.getElementById('vmModo').value = r.modoVentilatorio || '';
+        document.getElementById('vmPeep').value = r.peep ?? '';
+        document.getElementById('vmFio2').value = r.fio2 ?? '';
+        document.getElementById('vmVac').value = r.vac ?? '';
+        document.getElementById('vmPressaoPeep').value = r.pressaoSobrePeep ?? '';
+
+        document.getElementById('dieta').value = r.dietaEnteralOral ?? 0;
+        document.getElementById('ev').value = r.infusaoEndovenosa ?? 0;
+        document.getElementById('diurese').value = r.diurese ?? 0;
+        document.getElementById('drenos').value = r.drenagens ?? 0;
+        document.getElementById('outras').value = r.outrasPerdas ?? 0;
+
+        document.getElementById('tituloSinaisForm').textContent = 'Editar Sinais Vitais, VM e Balanço Parcial';
+        document.getElementById('btnSalvarSinais').textContent = 'Atualizar Sinais / VM / BH';
+        document.getElementById('btnCancelarSinais').style.display = 'inline-block';
+        document.getElementById('cardSinaisForm').classList.add('modo-edicao');
+        document.getElementById('cardSinaisForm').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoSinais() {
+        sinaisEmEdicaoId = null;
+        ['dataHoraSinais','pas','pad','fc','fr','temp','spo2','hgt','vmPeep','vmFio2','vmVac','vmPressaoPeep'].forEach(i => document.getElementById(i).value = '');
+        document.getElementById('vmModo').value = '';
+        ['dieta','ev','diurese','drenos','outras'].forEach(i => document.getElementById(i).value = '0');
+        document.getElementById('tituloSinaisForm').textContent = '3. Registrar Sinais Vitais, VM e Balanço Parcial';
+        document.getElementById('btnSalvarSinais').textContent = 'Salvar Sinais Vitais / VM / BH';
+        document.getElementById('btnCancelarSinais').style.display = 'none';
+        document.getElementById('cardSinaisForm').classList.remove('modo-edicao');
+    }
+
+    async function salvarSinais() {
+        const pacienteId = document.getElementById('selectPaciente').value;
+        if (!pacienteId) return;
+
+        const existente = sinaisEmEdicaoId ? listaRegistrosCache.find(item => item.id === sinaisEmEdicaoId) : null;
+        const dataHoraValor = document.getElementById('dataHoraSinais').value;
+
+        const modo = document.getElementById('vmModo').value || null;
+        const peep = parseInt(document.getElementById('vmPeep').value) || null;
+        const fio2 = parseInt(document.getElementById('vmFio2').value) || null;
+        const vac = parseInt(document.getElementById('vmVac').value) || null;
+        const pressaoPeep = parseInt(document.getElementById('vmPressaoPeep').value) || null;
+        const emVm = Boolean(modo || peep != null || fio2 != null || vac != null || pressaoPeep != null);
+
+        const body = {
+            dataHora: dataHoraValor ? (dataHoraValor.length === 16 ? dataHoraValor + ':00' : dataHoraValor) : null,
+            pas: parseInt(document.getElementById('pas').value) || null,
+            pad: parseInt(document.getElementById('pad').value) || null,
+            fc: parseInt(document.getElementById('fc').value) || null,
+            fr: parseInt(document.getElementById('fr').value) || null,
+            temperatura: parseFloat(document.getElementById('temp').value) || null,
+            spo2: parseInt(document.getElementById('spo2').value) || null,
+            hgt: parseInt(document.getElementById('hgt').value) || null,
+            emVentilacaoMecanica: emVm,
+            modoVentilatorio: modo,
+            peep: peep,
+            fio2: fio2,
+            vac: vac,
+            pressaoSobrePeep: pressaoPeep,
+            dietaEnteralOral: parseFloat(document.getElementById('dieta').value) || 0,
+            infusaoEndovenosa: parseFloat(document.getElementById('ev').value) || 0,
+            diurese: parseFloat(document.getElementById('diurese').value) || 0,
+            drenagens: parseFloat(document.getElementById('drenos').value) || 0,
+            outrasPerdas: parseFloat(document.getElementById('outras').value) || 0,
+            observacoes: existente ? (existente.observacoes || null) : null
+        };
+
+        const url = sinaisEmEdicaoId ? `/api/registros/${sinaisEmEdicaoId}` : `/api/pacientes/${pacienteId}/registros`;
+        const method = sinaisEmEdicaoId ? 'PUT' : 'POST';
+
+        await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        cancelarEdicaoSinais();
+        carregarDadosPaciente();
+    }
+
+    function iniciarEdicaoEvolucao(registroId) {
+        const r = listaRegistrosCache.find(item => item.id === registroId);
+        if (!r) return;
+
+        evolucaoEmEdicaoId = r.id;
+        document.getElementById('dataHoraEvolucao').value = r.dataHora ? r.dataHora.slice(0, 16) : '';
+        document.getElementById('obs').value = r.observacoes || '';
+
+        document.getElementById('tituloEvolucaoForm').textContent = 'Editar Evolução de Enfermagem';
+        document.getElementById('btnSalvarEvolucao').textContent = 'Atualizar Evolução';
+        document.getElementById('btnCancelarEvolucao').style.display = 'inline-block';
+        document.getElementById('cardEvolucaoForm').classList.add('modo-edicao');
+        document.getElementById('cardEvolucaoForm').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoEvolucao() {
+        evolucaoEmEdicaoId = null;
+        document.getElementById('dataHoraEvolucao').value = '';
+        document.getElementById('obs').value = '';
+        document.getElementById('tituloEvolucaoForm').textContent = '4. Evolução / Anotação de Enfermagem';
+        document.getElementById('btnSalvarEvolucao').textContent = 'Salvar Evolução de Enfermagem';
+        document.getElementById('btnCancelarEvolucao').style.display = 'none';
+        document.getElementById('cardEvolucaoForm').classList.remove('modo-edicao');
+    }
+
+    async function salvarEvolucao() {
+        const pacienteId = document.getElementById('selectPaciente').value;
+        if (!pacienteId) return;
+
+        const textoObs = document.getElementById('obs').value.trim();
+        if (!textoObs) return alert('Digite o texto da evolução de enfermagem antes de salvar.');
+
+        const existente = evolucaoEmEdicaoId ? listaRegistrosCache.find(item => item.id === evolucaoEmEdicaoId) : null;
+        const dataHoraValor = document.getElementById('dataHoraEvolucao').value;
+
+        const body = existente ? {
+            ...existente,
+            dataHora: dataHoraValor ? (dataHoraValor.length === 16 ? dataHoraValor + ':00' : dataHoraValor) : existente.dataHora,
+            observacoes: textoObs
+        } : {
+            dataHora: dataHoraValor ? (dataHoraValor.length === 16 ? dataHoraValor + ':00' : dataHoraValor) : null,
+            pas: null, pad: null, fc: null, fr: null, temperatura: null, spo2: null, hgt: null,
+            emVentilacaoMecanica: false,
+            dietaEnteralOral: 0, infusaoEndovenosa: 0, diurese: 0, drenagens: 0, outrasPerdas: 0,
+            observacoes: textoObs
+        };
+
+        const url = evolucaoEmEdicaoId ? `/api/registros/${evolucaoEmEdicaoId}` : `/api/pacientes/${pacienteId}/registros`;
+        const method = evolucaoEmEdicaoId ? 'PUT' : 'POST';
+
+        await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        cancelarEdicaoEvolucao();
+        carregarDadosPaciente();
+    }
+
+    carregarPacientes();
+</script>
+</body>
+</html>
